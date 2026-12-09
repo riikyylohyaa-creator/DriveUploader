@@ -11,20 +11,19 @@ export default async function handler(req, res) {
       return res.status(400).json({ status: "error", message: "Nama file wajib diisi." });
     }
 
-    // 1. Ambil access token dari Service Account
-    const auth = new google.auth.GoogleAuth({
-      credentials: {
-        client_email: process.env.GOOGLE_CLIENT_EMAIL,
-        private_key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, "\n"),
-      },
-      scopes: ["https://www.googleapis.com/auth/drive.file"],
+    // 1. Autentikasi pakai OAuth2 akun Gmail pribadi
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET
+    );
+
+    oauth2Client.setCredentials({
+      refresh_token: process.env.GOOGLE_REFRESH_TOKEN,
     });
 
-    const client = await auth.getClient();
-    const { token } = await client.getAccessToken();
+    const { token } = await oauth2Client.getAccessToken();
 
     // 2. Minta Resumable Upload URL ke Google Drive
-    // Header 'Origin' WAJIB diteruskan agar browser tidak kena blokir CORS saat upload
     const origin = req.headers.origin || "*";
 
     const initRes = await fetch(
@@ -49,7 +48,6 @@ export default async function handler(req, res) {
       throw new Error(`Gagal inisiasi upload: ${errText}`);
     }
 
-    // 3. Ambil URL upload dari header 'location'
     const uploadUrl = initRes.headers.get("location");
 
     return res.status(200).json({
